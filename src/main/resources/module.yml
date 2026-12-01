@@ -34,3 +34,18 @@ permissions:
   - name: cbs_export
     description: Export case-based surveillance reports
     moduleName: DQRModule
+  - name: ahd_view
+    description: View the AHD alert monitoring dashboard and reports
+    moduleName: DQRModule
+  - name: ahd_view_client
+    description: View client-level AHD assessments, clinical actions and data quality findings
+    moduleName: DQRModule
+  - name: ahd_manage
+    description: Assign, follow up, revalidate and escalate AHD clinical actions and data quality findings
+    moduleName: DQRModule
+  - name: ahd_approve
+    description: Verify AHD clinical action completion and close items by approved exception
+    moduleName: DQRModule
+  - name: ahd_export
+    description: Export AHD monitoring reports
+    moduleName: DQRModule

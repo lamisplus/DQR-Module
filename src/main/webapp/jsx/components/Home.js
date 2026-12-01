@@ -2,6 +2,7 @@ import React, {useState, Fragment } from "react";
 import { Row, Col, Card,  Tab, Tabs, } from "react-bootstrap";
 import ListGrid from './List/index'
 import Cbs from './Cbs/index'
+import Ahd from './Ahd/index'
 // import PatientVaccinatedLIst from './Patient/PatientVaccinatedLIst'
 import { Link } from 'react-router-dom'
 import Button from '@material-ui/core/Button';
@@ -24,6 +25,9 @@ const Home = () => {
           </Tab>
           <Tab eventKey="cbs" title="HIV Case-Based Surveillance">
             <Cbs />
+          </Tab>
+          <Tab eventKey="ahd" title="AHD Alert Monitoring">
+            <Ahd />
           </Tab>
         </Tabs>
     </Fragment>

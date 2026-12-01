@@ -61,7 +61,8 @@ public class CbsIssueService {
 
     public CbsIssueDetailDto assign(long issueId, CbsAssignRequest request) {
         CbsIssue issue = openIssue(issueId);
-        String assignee = request.getAssignedTo().trim();
+        // compared exactly, without trimming: some usernames end with a space and belong to a different person
+        String assignee = request.getAssignedTo();
         boolean allowed = clinicalRepository.assignableUsers(issue.getFacilityId()).stream()
                 .anyMatch(u -> assignee.equals(u.getUserName()));
         if (!allowed) {
