@@ -1,0 +1,107 @@
+/* AHD Alert Monitoring. Built on the CBS styles (cbs.css) so both tabs look the same;
+   only the few AHD-specific pieces are here, scoped under .ahd. */
+
+.ahd .ahd-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 2px solid #014d88;
+  margin-bottom: 14px;
+}
+.ahd .ahd-subtabs button {
+  border: none;
+  background: #e8eff6;
+  color: #014d88;
+  font-weight: bold;
+  font-size: 14px;
+  padding: 8px 16px;
+  border-radius: 4px 4px 0 0;
+}
+.ahd .ahd-subtabs button.active {
+  background: #014d88;
+  color: #fff;
+}
+.ahd .ahd-count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: rgb(153, 46, 98);
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}
+.ahd .ahd-status-banner {
+  margin-left: auto;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-weight: bold;
+  text-align: center;
+}
+.ahd .ahd-criterion-box {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: #e8eff6;
+  border-radius: 6px;
+  padding: 12px 18px;
+  margin-bottom: 14px;
+}
+.ahd .ahd-criterion-box .big {
+  font-size: 32px;
+  font-weight: bold;
+  color: #014d88;
+}
+.ahd .ahd-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 992px) {
+  .ahd .ahd-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+.ahd table.ahd-table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.ahd table.ahd-table th {
+  background: #014d88;
+  color: #fff;
+  padding: 6px 8px;
+  font-weight: bold;
+}
+.ahd table.ahd-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #eef2f6;
+  vertical-align: top;
+}
+.ahd .ahd-worklist-toggle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.ahd .ahd-worklist-toggle button {
+  text-align: left;
+  border: 1px solid #dde5ee;
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-weight: bold;
+  font-size: 15px;
+  color: #014d88;
+  background: #f5f8fb;
+}
+.ahd .ahd-worklist-toggle button.active {
+  box-shadow: 0 0 0 2px #014d88 inset;
+}
+.ahd .ahd-worklist-toggle button.dq {
+  background: #fff4e5;
+}
+.ahd .ahd-worklist-toggle button.sup {
+  background: #f3e5f5;
+}
