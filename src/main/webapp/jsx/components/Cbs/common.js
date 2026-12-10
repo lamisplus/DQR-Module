@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import moment from "moment";
 import { FormFeedback, Input, Label } from "reactstrap";
 import {
@@ -188,16 +188,48 @@ export const BackLink = ({ onClick, label }) => (
   </button>
 );
 
+/**
+ * Keeps a list showing the answer to the LAST thing the user asked for.
+ *
+ * Every filter change sends a new request to the server, and the table shows whichever answer comes back.
+ * On a busy server an older, slower request can come back after a newer one, e.g. "with DQ flags" landing
+ * after "Clear filters", so the boxes say "All" while the table still shows the old filtered list (BA feedback).
+ *
+ * Wrap each list request in the function this returns. Only the newest request's answer (or error) is
+ * passed on. An older answer is dropped: its promise is simply never finished, so the table and the
+ * counts above it are never overwritten with out-of-date rows.
+ */
+export const useLatestRequest = () => {
+  const latestId = useRef(0);
+  return useCallback((request) => {
+    latestId.current += 1;
+    const id = latestId.current;
+    const dropped = new Promise(() => {});
+    return request.then(
+      (data) => (id === latestId.current ? data : dropped),
+      (error) => (id === latestId.current ? Promise.reject(error) : dropped)
+    );
+  }, []);
+};
+
 // The message names whatever the two boxes are called on that screen
 export const dateRangeError = (fromLabel, toLabel) => `"${toLabel}" can't be earlier than "${fromLabel}".`;
 
 // Dates come from <input type="date"> as YYYY-MM-DD, so comparing the strings compares the dates
 export const isReversedRange = (from, to) => Boolean(from && to && to < from);
 
+// Today as YYYY-MM-DD, worked out fresh each time so a screen left open past midnight still gets the right day
+const todayIso = () => moment().format("YYYY-MM-DD");
+
+// BA feedback: these filters look back at what has already happened, so a date after today makes no sense
+export const isFutureDate = (value) => Boolean(value && value > todayIso());
+export const futureDateError = (label) => `"${label}" can't be a future date.`;
+
 /**
- * Date range boxes used on every CBS screen ("Event date from / to", and "Reporting period" on Reports). The picker won't offer a "to" date
- * before "from" (or a "from" after "to"), and a date typed in by hand that breaks that rule is
- * marked in red with a message and NOT passed on, so the screen keeps showing the last valid range.
+ * Date range boxes used on every CBS and AHD screen ("Event date from / to", and "Reporting period" on Overview,
+ * Reports and the lists). The picker won't offer a "to" date before "from" (or a "from" after "to"), and neither
+ * box offers a date after today. A date typed in by hand that breaks either rule is marked in red with a message
+ * and NOT passed on, so the screen keeps showing the last valid range.
  * Renders two grid cells, so it drops straight into a .cbs-filters row.
  */
 export const DateRangeFilter = ({
@@ -210,26 +242,39 @@ export const DateRangeFilter = ({
     setDraft({ from: from || "", to: to || "" });
   }, [from, to]);
 
+  const today = todayIso();
   const reversed = isReversedRange(draft.from, draft.to);
+  const fromFuture = isFutureDate(draft.from);
+  const toFuture = isFutureDate(draft.to);
 
   const update = (key) => (e) => {
     const next = { ...draft, [key]: e.target.value };
     setDraft(next);
-    if (!isReversedRange(next.from, next.to)) onChange(next.from, next.to);
+    const ok = !isReversedRange(next.from, next.to) && !isFutureDate(next.from) && !isFutureDate(next.to);
+    if (ok) onChange(next.from, next.to);
   };
+
+  // "from" can go no later than "to", and never past today
+  const fromMax = draft.to && draft.to < today ? draft.to : today;
+
+  // the future-date message wins over the reversed one, as it's the one the user has to fix first
+  let toMessage = null;
+  if (toFuture) toMessage = futureDateError(toLabel);
+  else if (reversed) toMessage = dateRangeError(fromLabel, toLabel);
 
   return (
     <>
       <div>
         <Label for={`${idPrefix}-from`}>{fromLabel}</Label>
-        <Input id={`${idPrefix}-from`} type="date" value={draft.from} max={draft.to || undefined}
-               invalid={reversed} onChange={update("from")} />
+        <Input id={`${idPrefix}-from`} type="date" value={draft.from} max={fromMax}
+               invalid={reversed || fromFuture} onChange={update("from")} />
+        {fromFuture && <FormFeedback>{futureDateError(fromLabel)}</FormFeedback>}
       </div>
       <div>
         <Label for={`${idPrefix}-to`}>{toLabel}</Label>
-        <Input id={`${idPrefix}-to`} type="date" value={draft.to} min={draft.from || undefined}
-               invalid={reversed} onChange={update("to")} />
-        <FormFeedback>{dateRangeError(fromLabel, toLabel)}</FormFeedback>
+        <Input id={`${idPrefix}-to`} type="date" value={draft.to} min={draft.from || undefined} max={today}
+               invalid={reversed || toFuture} onChange={update("to")} />
+        {toMessage && <FormFeedback>{toMessage}</FormFeedback>}
       </div>
     </>
   );

@@ -4,7 +4,7 @@ import { Input, Label } from "reactstrap";
 import { Button } from "semantic-ui-react";
 import ahdApi, { errorMessage } from "./ahdApi";
 import { tableIcons } from "../Cbs/PatientList";
-import { ACCENT, DateRangeFilter, PRIMARY, formatDate, tableOptions } from "../Cbs/common";
+import { ACCENT, DateRangeFilter, PRIMARY, formatDate, tableOptions, useLatestRequest } from "../Cbs/common";
 import { CLASSIFICATION, CRITERIA, ClassificationBadge, criterionByCode } from "./constants";
 
 const EMPTY = { search: "", criterion: "", classification: "", flags: "", actions: "", from: "", to: "" };
@@ -35,15 +35,19 @@ const ClientList = ({ preset, onPresetChange, onOpenClient, onNavigate }) => {
   const set = (key) => (e) => update({ [key]: e.target.value });
   const hasFilters = Object.keys(EMPTY).some((k) => filters[k]);
 
+  // only the newest request may fill the table, so "Clear filters" can't be undone by a slow earlier answer
+  const latest = useLatestRequest();
+
   const load = (query) =>
-    ahdApi
-      .clients({
+    latest(
+      ahdApi.clients({
         ...filters,
         page: query.page,
         size: query.pageSize,
         sort: query.orderBy ? query.orderBy.field : "patientId",
         direction: query.orderDirection || "asc",
       })
+    )
       .then((data) => {
         setError(null);
         setTotal(data.totalElements);

@@ -3,8 +3,8 @@ import { Input, Label } from "reactstrap";
 import { Button } from "semantic-ui-react";
 import { toast } from "react-toastify";
 import { FaFileDownload } from "react-icons/fa";
-import ahdApi, { errorMessage } from "./ahdApi";
-import { ACCENT, DateRangeFilter, PRIMARY, SummaryCard, formatDateTime } from "../Cbs/common";
+import ahdApi, { errorMessage, saveCsv } from "./ahdApi";
+import { ACCENT, DateRangeFilter, PRIMARY, SummaryCard, formatDateTime, useLatestRequest } from "../Cbs/common";
 import { CRITERIA } from "./constants";
 
 const INDICATORS = [
@@ -41,15 +41,39 @@ const Reports = ({ permissions, preset }) => {
   const [data, setData] = useState(null);
   const [downloading, setDownloading] = useState(null);
   const [rules, setRules] = useState(null);
+  const [generating, setGenerating] = useState(false);
+  const [loadError, setLoadError] = useState(null);
 
-  const generate = useCallback(() => {
-    ahdApi
-      .report(filters)
-      .then(setData)
-      .catch((e) => toast.error(errorMessage(e, "Could not generate the report.")));
-  }, [filters]);
+  // only the newest request may fill the report, so changing filters quickly can't show an older answer
+  const latest = useLatestRequest();
 
-  useEffect(generate, [generate]);
+  /*
+   * BA feedback "Cannot generate reports": the report already reloads whenever a filter changes, so pressing
+   * Generate fetched the same figures again with no sign that anything happened, and if the server failed
+   * the page sat on "Generating report..." for ever. Now the button spins while it works, a pressed Generate
+   * always ends with a green "Report generated" or a red message, and a failure is shown on the page.
+   */
+  const generate = useCallback(
+    (announce) => {
+      setGenerating(true);
+      latest(ahdApi.report(filters))
+        .then((d) => {
+          setData(d);
+          setLoadError(null);
+          if (announce) toast.success("Report generated with the filters shown.");
+        })
+        .catch((e) => {
+          const message = errorMessage(e, "Could not generate the report.");
+          setLoadError(message);
+          if (announce) toast.error(message);
+        })
+        .finally(() => setGenerating(false));
+    },
+    [filters, latest]
+  );
+
+  // a filter change refreshes the report quietly; only a pressed Generate pops up a message
+  useEffect(() => generate(false), [generate]);
   useEffect(() => {
     ahdApi.assignees().then(setAssignees).catch(() => setAssignees([]));
     ahdApi.rules().then(setRules).catch(() => setRules(null));
@@ -61,15 +85,7 @@ const Reports = ({ permissions, preset }) => {
     setDownloading(report);
     ahdApi
       .exportReport({ report, ...filters })
-      .then((blob) => {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `ahd-${report}-${new Date().toISOString().slice(0, 10)}.csv`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(link.href);
-      })
+      .then((blob) => saveCsv(blob, report))
       .catch((e) => toast.error(errorMessage(e, "The export failed. No file was created.")))
       .finally(() => setDownloading(null));
   };
@@ -112,11 +128,13 @@ const Reports = ({ permissions, preset }) => {
           </Input>
         </div>
         <div>
-          <Button onClick={generate} style={{ backgroundColor: ACCENT, color: "#fff" }}>Generate</Button>
+          <Button onClick={() => generate(true)} loading={generating} disabled={generating}
+                  style={{ backgroundColor: ACCENT, color: "#fff" }}>Generate</Button>
         </div>
       </div>
 
-      {!data && <div className="cbs-empty">Generating report...</div>}
+      {loadError && <div className="cbs-warning error">{loadError}</div>}
+      {!data && !loadError && <div className="cbs-empty">Generating report...</div>}
       {data && !data.lastSuccessfulRefresh && <div className="cbs-warning">AHD monitoring has not been run yet, so figures are not available.</div>}
 
       {data && (
@@ -158,7 +176,14 @@ const Reports = ({ permissions, preset }) => {
           <div className="card">
             <div className="card-header cbs-section-header"><h5 className="card-title">Exports</h5></div>
             <div className="card-body">
-              {!perms.export && <div className="cbs-warning">You do not have permission to export AHD reports.</div>}
+              {/* say exactly what to ask for, so a greyed-out button isn't mistaken for a broken one */}
+              {!perms.export && (
+                <div className="cbs-warning">
+                  You can view this report but can't download it: your role doesn't have the
+                  {" "}<strong>"Export AHD monitoring reports"</strong> (ahd_export) permission. Ask your LAMISPlus
+                  administrator to add it to your role.
+                </div>
+              )}
               <table className="ahd-table">
                 <tbody>
                   {REPORTS.map(([key, title, text]) => (

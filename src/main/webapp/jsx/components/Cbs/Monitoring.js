@@ -17,6 +17,7 @@ import {
   formatDate,
   tableOptions,
   DateRangeFilter,
+  useLatestRequest,
 } from "./common";
 
 const VIEWS = [
@@ -99,9 +100,11 @@ const Monitoring = ({ preset, onOpenPatient, onOpenIssue }) => {
   const set = (key) => (e) => setFilters({ ...filters, [key]: e.target.value });
   const ruleName = (code) => (rules.find((r) => r.code === code) || {}).name;
 
+  // only the newest request may fill the table and counts, so a slow earlier answer can't bring back old filters
+  const latest = useLatestRequest();
+
   const load = (query) =>
-    cbsApi
-      .findings({ ...filters, page: query.page, size: query.pageSize })
+    latest(cbsApi.findings({ ...filters, page: query.page, size: query.pageSize }))
       .then((d) => {
         setCounts(d.counts);
         setError(null);

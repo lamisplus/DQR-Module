@@ -19,6 +19,7 @@ import {
   StateLabel,
   tableOptions,
   DateRangeFilter,
+  useLatestRequest,
 } from "./common";
 
 export const tableIcons = {
@@ -60,15 +61,19 @@ const PatientList = ({ preset, onOpenPatient }) => {
   const clear = () => setFilters({ search: "", status: "", category: "", severity: "", card: "", from: "", to: "" });
   const hasFilters = Object.values(filters).some((v) => v);
 
+  // only the newest request may fill the table, so "Clear filters" can't be undone by a slow earlier answer
+  const latest = useLatestRequest();
+
   const load = (query) =>
-    cbsApi
-      .patients({
+    latest(
+      cbsApi.patients({
         ...filters,
         page: query.page,
         size: query.pageSize,
         sort: query.orderBy ? query.orderBy.field : "patientId",
         direction: query.orderDirection || "asc",
       })
+    )
       .then((data) => {
         setError(null);
         return { data: data.content, page: data.page, totalCount: data.totalElements };

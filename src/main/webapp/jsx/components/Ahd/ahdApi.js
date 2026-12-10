@@ -32,5 +32,19 @@ const ahdApi = {
   exportReport: (params) => http.get("/reports/export", { params: clean(params), responseType: "blob" }).then((r) => r.data),
 };
 
+/**
+ * Hands a downloaded CSV to the browser as a file, e.g. "ahd-actions-2026-12-02.csv".
+ * Used by Reports & Exports and by the Generate Report button on Monitoring & Follow-up.
+ */
+export const saveCsv = (blob, report) => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `ahd-${report}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(link.href);
+};
+
 export { errorMessage } from "../Cbs/cbsApi";
 export default ahdApi;

@@ -2,14 +2,26 @@ import React, { useEffect, useRef, useState } from "react";
 import MaterialTable from "material-table";
 import { Input, Label } from "reactstrap";
 import { Button } from "semantic-ui-react";
-import ahdApi, { errorMessage } from "./ahdApi";
+import { toast } from "react-toastify";
+import ahdApi, { errorMessage, saveCsv } from "./ahdApi";
 import { tableIcons } from "../Cbs/PatientList";
-import { ACCENT, DateRangeFilter, PRIMARY, formatDate, tableOptions } from "../Cbs/common";
+import { ACCENT, DateRangeFilter, PRIMARY, formatDate, tableOptions, useLatestRequest } from "../Cbs/common";
 import { ACTION_STATUS, CRITERIA, FINDING_STATUS, PriorityBadge, StatusBadge } from "./constants";
 
+// "12 clients | 30 actions": clients come first so the figure matches the Overview card, and the record
+// count after it matches the rows in the table below (one client can have several actions or findings)
+const both = (clients, records, noun) => {
+  const fmt = (n) => Number(n || 0).toLocaleString();
+  return `${fmt(clients)} ${clients === 1 ? "client" : "clients"} | ${fmt(records)} ${records === 1 ? noun : `${noun}s`}`;
+};
+
+// BA feedback: the tab used to show only the number of action records (e.g. 197) while the Overview card
+// counts clients (e.g. 129), which looked like a mismatch. Now the tab shows both, clearly labelled.
 const LISTS = [
-  { key: "actions", itemType: "ACTION", className: "", label: (c) => `Outstanding Clinical Actions (${c ? c.outstandingActions : "..."})` },
-  { key: "findings", itemType: "FINDING", className: "dq", label: (c) => `Data Quality Findings (${c ? c.clientsWithFindings : "..."} clients)` },
+  { key: "actions", itemType: "ACTION", className: "",
+    label: (c) => `Outstanding Clinical Actions (${c ? both(c.clientsWithOutstandingActions, c.outstandingActions, "action") : "..."})` },
+  { key: "findings", itemType: "FINDING", className: "dq",
+    label: (c) => `Data Quality Findings (${c ? both(c.clientsWithFindings, c.unresolvedFindings, "finding") : "..."})` },
   { key: "supervisor", itemType: "", className: "sup", label: (c) => `Supervisor & Escalation Review (${c ? c.supervisorReview : "..."})` },
 ];
 
@@ -20,7 +32,7 @@ const EMPTY = { list: "actions", status: "OUTSTANDING", assignedTo: "", criterio
  * worklists plus the supervisor list of overdue, long-unassigned and escalated items. Opening a
  * row never changes its status; this page doesn't generate a report by itself.
  */
-const Monitoring = ({ preset, onPresetChange, onOpenItem, onOpenClient, onNavigate }) => {
+const Monitoring = ({ preset, permissions, onPresetChange, onOpenItem, onOpenClient, onNavigate }) => {
   const tableRef = useRef();
   const filters = { ...EMPTY, ...preset };
   const [counts, setCounts] = useState(null);
@@ -49,9 +61,12 @@ const Monitoring = ({ preset, onPresetChange, onOpenItem, onOpenClient, onNaviga
   const update = (changes) => onPresetChange({ ...filters, ...changes });
   const set = (key) => (e) => update({ [key]: e.target.value });
 
+  // only the newest request may fill the table, so a slow earlier answer can't bring back old filters
+  const latest = useLatestRequest();
+
   const load = (query) =>
-    ahdApi
-      .items({
+    latest(
+      ahdApi.items({
         ...shared,
         itemType: list.itemType,
         status: list.key === "supervisor" ? "OUTSTANDING" : filters.status,
@@ -59,6 +74,7 @@ const Monitoring = ({ preset, onPresetChange, onOpenItem, onOpenClient, onNaviga
         page: query.page,
         size: query.pageSize,
       })
+    )
       .then((data) => {
         setError(null);
         return { data: data.content, page: data.page, totalCount: data.totalElements };
@@ -68,7 +84,33 @@ const Monitoring = ({ preset, onPresetChange, onOpenItem, onOpenClient, onNaviga
         return { data: [], page: 0, totalCount: 0 };
       });
 
-  const open = (r) => onOpenItem(r.itemType === "ACTION" ? "actions" : "findings", r.id);
+  /*
+   * BA feedback: "Generate Report" used to jump to the Reports & Exports tab, which users read as the button
+   * not working. It now builds the report right here: a CSV of the worklist currently on screen (actions,
+   * findings or the supervisor list), using exactly the filters shown, including status and search.
+   * The file header carries the facility, filters, generation time and rule versions. Nothing is changed:
+   * downloading a report never updates an action or finding.
+   */
+  const [generating, setGenerating] = useState(false);
+  const canExport = Boolean(permissions && permissions.export);
+
+  const generateReport = () => {
+    setGenerating(true);
+    ahdApi
+      .exportReport({
+        report: list.key,
+        ...shared,
+        status: list.key === "supervisor" ? "OUTSTANDING" : filters.status,
+      })
+      .then((blob) => {
+        saveCsv(blob, list.key);
+        toast.success("Report generated. Check your downloads for the CSV file.");
+      })
+      .catch((e) => toast.error(errorMessage(e, "The report could not be generated. No file was created.")))
+      .finally(() => setGenerating(false));
+  };
+
+  const open = (r) =>onOpenItem(r.itemType === "ACTION" ? "actions" : "findings", r.id);
 
   return (
     <>
@@ -118,12 +160,21 @@ const Monitoring = ({ preset, onPresetChange, onOpenItem, onOpenClient, onNaviga
         <DateRangeFilter idPrefix="ahd-m" from={filters.from} to={filters.to} onChange={(from, to) => update({ from, to })}
                          fromLabel="Identified from" toLabel="Identified to" />
         <div>
-          <Button onClick={() => onNavigate("reports", shared)} style={{ backgroundColor: ACCENT, color: "#fff" }}>
+          <Button onClick={generateReport} disabled={!canExport || generating} loading={generating}
+                  title={canExport ? "Download the list below as a CSV report, with the filters shown here" : "You do not have permission to export AHD reports"}
+                  style={{ backgroundColor: ACCENT, color: "#fff" }}>
             Generate Report
           </Button>
         </div>
       </div>
 
+      {/* a greyed-out button doesn't show its hover note in every browser, so say it plainly */}
+      {!canExport && (
+        <div className="cbs-warning">
+          Generate Report is not available: your role doesn't have the <strong>"Export AHD monitoring reports"</strong>
+          {" "}(ahd_export) permission. Ask your LAMISPlus administrator to add it to your role.
+        </div>
+      )}
       {list.key === "supervisor" && (
         <div className="cbs-warning">
           Items past their due date, unassigned for too long, or escalated. Supervisors can reassign, record escalation

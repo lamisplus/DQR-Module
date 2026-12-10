@@ -4,7 +4,7 @@ import {Form } from "reactstrap";
 import {makeStyles} from "@material-ui/core/styles";
 import {Card, CardContent} from "@material-ui/core";
 
-import {ToastContainer, toast} from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "react-widgets/dist/css/react-widgets.css";
 import {FaPlus, FaAngleDown} from 'react-icons/fa';
@@ -173,7 +173,8 @@ const DQAList = (props) => {
 
     return (
         <>
-            <ToastContainer autoClose={3000} hideProgressBar />
+            {/* No message box here any more: App.js already has one for the whole page. A second one inside this tab
+                caught every message and hid it whenever the CBS or AHD tab was open (BA feedback "Cannot generate reports"). */}
             <div className="row page-titles mx-0" style={{marginTop:"0px", marginBottom:"-10px"}}>
                 <ol className="breadcrumb">
                     <li className="breadcrumb-item active"><h2> DQR </h2></li>

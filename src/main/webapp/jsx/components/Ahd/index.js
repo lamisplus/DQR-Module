@@ -198,7 +198,7 @@ const Ahd = () => {
           />
         )}
         {view === "monitoring" && (
-          <Monitoring preset={preset} onPresetChange={setPreset} onOpenItem={(type, id) => openItem(type, id, "monitoring")}
+          <Monitoring preset={preset} permissions={permissions} onPresetChange={setPreset} onOpenItem={(type, id) => openItem(type, id, "monitoring")}
                       onOpenClient={(id) => openClient(id, "monitoring")} onNavigate={go} />
         )}
         {view === "item" && item && (

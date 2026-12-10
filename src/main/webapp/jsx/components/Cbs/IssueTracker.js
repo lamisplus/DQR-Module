@@ -13,6 +13,7 @@ import {
   formatDate,
   tableOptions,
   DateRangeFilter,
+  useLatestRequest,
 } from "./common";
 
 // Each card sets the filters that reproduce its number
@@ -56,15 +57,19 @@ const IssueTracker = ({ preset, onOpenIssue }) => {
 
   const set = (key) => (e) => setFilters({ ...filters, [key]: e.target.value });
 
+  // only the newest request may fill the table and cards, so a slow earlier answer can't bring back old filters
+  const latest = useLatestRequest();
+
   const load = (query) =>
-    cbsApi
-      .issues({
+    latest(
+      cbsApi.issues({
         ...filters,
         page: query.page,
         size: query.pageSize,
         sort: query.orderBy ? query.orderBy.field : "id",
         direction: query.orderDirection || "desc",
       })
+    )
       .then((d) => {
         setSummary(d.summary);
         setError(null);

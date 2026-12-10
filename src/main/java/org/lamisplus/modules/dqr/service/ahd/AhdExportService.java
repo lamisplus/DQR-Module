@@ -48,6 +48,7 @@ public class AhdExportService {
         details.put("to", filter.getTo());
         details.put("status", filter.getStatus());
         details.put("criterion", filter.getCriterion());
+        details.put("search", filter.getSearch());
         details.put("format", "CSV");
         if (!REPORTS.contains(report)) {
             details.put("outcome", "REJECTED");
@@ -79,7 +80,8 @@ public class AhdExportService {
         line(csv, "Reporting period", (filter.getFrom() == null ? "start" : filter.getFrom()) + " to "
                 + (filter.getTo() == null ? "today" : filter.getTo()));
         line(csv, "Filters", "Status: " + or(filter.getStatus(), "All") + "; Criterion: " + or(filter.getCriterion(), "All")
-                + "; Reviewer: " + or(filter.getAssignedTo(), "All"));
+                + "; Reviewer: " + or(filter.getAssignedTo(), "All")
+                + (filter.getSearch() == null || filter.getSearch().trim().isEmpty() ? "" : "; Search: " + filter.getSearch()));
         line(csv, "Last successful refresh", summary.getLastSuccessfulRefresh() == null ? "Not available"
                 : summary.getLastSuccessfulRefresh().getFinishedAt());
         line(csv, "Generated", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " by " + access.userName());
@@ -136,6 +138,8 @@ public class AhdExportService {
         f.setAssignedTo(period.getAssignedTo());
         f.setCriterion(period.getCriterion());
         f.setRuleCode(period.getRuleCode());
+        // the search box on Monitoring & Follow-up (Client ID / hospital number), so the file matches the list on screen
+        f.setSearch(period.getSearch());
         f.setFrom(period.getFrom());
         f.setTo(period.getTo());
         f.setSize(MAX_ROWS);
